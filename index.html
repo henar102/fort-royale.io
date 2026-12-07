@@ -33,7 +33,7 @@
     #lobby-overlay {
       position: fixed;
       inset: 0;
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.25) 0%, rgba(15, 23, 42, 0.88) 100%);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.2) 0%, rgba(15, 23, 42, 0.88) 100%);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -121,11 +121,10 @@
       border-color: #93c5fd;
     }
 
-    /* Spind-Modal */
     #locker-modal {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.82);
+      background: rgba(2, 6, 23, 0.84);
       backdrop-filter: blur(10px);
       display: none;
       align-items: center;
@@ -134,7 +133,7 @@
       z-index: 35;
     }
     #locker-card {
-      width: min(860px, 100%);
+      width: min(880px, 100%);
       max-height: 92vh;
       overflow-y: auto;
       background: rgba(15, 23, 42, 0.96);
@@ -147,10 +146,10 @@
     }
     #locker-preview-box {
       position: relative;
-      min-height: 310px;
+      min-height: 330px;
       border-radius: 14px;
-      background: radial-gradient(circle at 50% 30%, rgba(56, 189, 248, 0.25), rgba(15, 23, 42, 0.95));
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: radial-gradient(circle at 50% 25%, rgba(99, 102, 241, 0.35), rgba(15, 23, 42, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.14);
       overflow: hidden;
     }
     #locker-canvas {
@@ -272,4 +271,329 @@
     #toast {
       position: fixed;
       top: 66px;
-      left: 
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      z-index: 40;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    if (!window.THREE) {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js";
+      document.head.appendChild(s);
+    }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+
+  <div id="hud-top">
+    <div class="hud-pill" id="hud-info">Waffe: Sturmgewehr · [1-3] Bauen · [E] Edit · [R] Nachladen</div>
+    <div class="hud-pill" id="hud-multi">Freunde: Lokal/Bots</div>
+  </div>
+
+  <div id="lobby-overlay">
+    <div id="lobby-header">
+      <div>
+        <h1 class="brand-title">FORT ROYALE</h1>
+        <div class="brand-sub">3D Battle Royale · Glatte Skins &amp; Spind · Editieren · Freunde-Raum</div>
+      </div>
+      <div class="panel interactive" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <span id="room-badge" style="font-weight:800; font-size:13px;">Raum: #FR-1024</span>
+        <button class="btn btn-purple" id="open-locker-btn">SPIND</button>
+        <button class="btn btn-ghost" id="copy-invite-btn">Einladungslink</button>
+        <button class="btn btn-ghost" id="lobby-btn">Lobby</button>
+      </div>
+    </div>
+
+    <div id="lobby-bottom">
+      <div class="panel interactive">
+        <div style="font-size:12px; opacity:0.8; font-weight:800;">SPIELMODUS</div>
+        <div class="pill-row" id="mode-pills">
+          <div class="pill active" data-mode="build">Battle Royale (Bauen &amp; Edit)</div>
+          <div class="pill" data-mode="nobuild">Null Bauen (+50 Schild)</div>
+        </div>
+        <div style="margin-top:10px; font-size:12px; color:#cbd5e1;" id="equipped-summary">
+          Ausgerüstet: Drift · Streetwear
+        </div>
+      </div>
+
+      <div class="panel interactive" style="display:flex; align-items:center; gap:12px;">
+        <button class="btn btn-green" id="start-btn">JETZT SPIELEN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPIND / LOCKER MODAL -->
+  <div id="locker-modal">
+    <div id="locker-card">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h2 style="margin:0; font-size:20px;">Spind &amp; Outfits</h2>
+          <button class="btn btn-ghost" id="close-locker-btn">Fertig</button>
+        </div>
+        <div id="locker-preview-box">
+          <canvas id="locker-canvas"></canvas>
+        </div>
+        <div style="font-size:12px; color:#94a3b8; margin-top:6px;">Ziehen zum Drehen · HD-Texturen &amp; glatte Meshes</div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <div style="font-size:12px; font-weight:800; color:#93c5fd;">SKIN-FARBE</div>
+          <div class="pill-row" id="locker-skin-pills">
+            <div class="pill active" data-color="#38bdf8" data-name="Drift">Drift</div>
+            <div class="pill" data-color="#f472b6" data-name="Brite">Brite</div>
+            <div class="pill" data-color="#ef4444" data-name="Omega">Omega</div>
+            <div class="pill" data-color="#eab308" data-name="Midas">Midas</div>
+            <div class="pill" data-color="#22c55e" data-name="Aura">Aura</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:12px; font-weight:800; color:#c4b5fd;">KLEIDUNG / OUTFIT</div>
+          <div class="pill-row" id="locker-outfit-pills">
+            <div class="pill active" data-outfit="street">Streetwear (Hoodie &amp; Cap)</div>
+            <div class="pill" data-outfit="tactical">Tactical (Weste &amp; Rucksack)</div>
+            <div class="pill" data-outfit="cyber">Cyber (Visier &amp; Neon-Armor)</div>
+            <div class="pill" data-outfit="royal">Royal (Krone &amp; Gold-Cape)</div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:12px; background:rgba(30,41,59,0.65);">
+          <div style="font-size:12px; font-weight:800;">STEUERUNG IM MATCH</div>
+          <div style="font-size:12px; color:#cbd5e1; margin-top:4px; line-height:1.45;">
+            <b>WASD</b>: Laufen · <b>Space</b>: Springen · <b>Linksklick</b>: Schießen · <b>Rechtsklick / F</b>: Bauen<br/>
+            <b>1 / 2 / 3</b>: Wand / Rampe / Cone · <b>E</b>: Bauteil editieren · <b>R</b>: Nachladen
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="status-stats">
+    <span id="hp-text">HP: 100</span>
+    <span id="shield-text">Schild: 0</span>
+    <span id="ammo-text">Munition: 30/30</span>
+    <span id="kills-text">Elims: 0</span>
+    <span id="alive-text">Übrig: 13</span>
+  </div>
+
+  <div id="touch-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="action-buttons">
+      <button class="touch-btn fire" id="btn-fire">SCHUSS</button>
+      <button class="touch-btn" id="btn-reload">RELOAD</button>
+      <button class="touch-btn edit" id="btn-edit">EDIT</button>
+      <button class="touch-btn" id="btn-jump">SPRUNG</button>
+      <button class="touch-btn" id="btn-wall">WAND</button>
+      <button class="touch-btn" id="btn-ramp">RAMPE</button>
+      <button class="touch-btn" id="btn-cone">CONE</button>
+      <button class="touch-btn" id="btn-gun">WAFFE</button>
+      <button class="touch-btn" id="btn-build">BAUEN</button>
+    </div>
+  </div>
+
+  <script>
+    const toastEl = document.getElementById("toast");
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { toastEl.style.display = "none"; }, 2200);
+    }
+
+    const params = new URLSearchParams(location.search);
+    const roomCode = params.get("room") || ("FR-" + Math.floor(1000 + Math.random() * 9000));
+    document.getElementById("room-badge").textContent = "Raum: #" + roomCode;
+
+    document.getElementById("copy-invite-btn").addEventListener("click", () => {
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+      showToast("Einladungslink kopiert!");
+    });
+
+    const savedLocker = JSON.parse(localStorage.getItem("fortroyale_locker") || "null");
+    let lockerState = savedLocker || {
+      skinName: "Drift",
+      skinColor: "#38bdf8",
+      outfit: "street"
+    };
+
+    const outfitLabels = {
+      street: "Streetwear",
+      tactical: "Tactical",
+      cyber: "Cyber",
+      royal: "Royal"
+    };
+
+    function updateLockerSummary() {
+      document.getElementById("equipped-summary").textContent =
+        `Ausgerüstet: ${lockerState.skinName} · ${outfitLabels[lockerState.outfit] || lockerState.outfit}`;
+      localStorage.setItem("fortroyale_locker", JSON.stringify(lockerState));
+    }
+
+    // Hochauflösende prozedurale Textur (verhindert pixelige Flächen)
+    const textureCache = new Map();
+    function getOutfitTexture(baseHex, outfit) {
+      const key = baseHex + "_" + outfit;
+      if (textureCache.has(key)) return textureCache.get(key);
+
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, baseHex);
+      grad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      if (outfit === "street") {
+        // Sportliche Streifen & feine Nähte
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        ctx.fillRect(0, 120, 512, 22);
+        ctx.fillRect(0, 350, 512, 14);
+        ctx.strokeStyle = "rgba(15,23,42,0.35)";
+        ctx.lineWidth = 4;
+        for (let y = 32; y < 512; y += 64) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(512, y);
+          ctx.stroke();
+        }
+      } else if (outfit === "tactical") {
+        // Ripstop-Gitter & Gurtlinien
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.lineWidth = 2;
+        for (let x = 0; x <= 512; x += 16) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+        }
+        for (let y = 0; y <= 512; y += 16) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(15,23,42,0.55)";
+        ctx.fillRect(0, 230, 512, 36);
+      } else if (outfit === "cyber") {
+        // Scharfe Neon-Schaltkreis-Linien
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 5;
+        ctx.strokeRect(24, 24, 464, 464);
+        ctx.beginPath();
+        ctx.moveTo(64, 140); ctx.lineTo(220, 140); ctx.lineTo(270, 190); ctx.lineTo(448, 190);
+        ctx.moveTo(64, 340); ctx.lineTo(190, 340); ctx.lineTo(240, 290); ctx.lineTo(448, 290);
+        ctx.stroke();
+      } else if (outfit === "royal") {
+        // Edle Gold-Diamanten
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+        ctx.lineWidth = 4;
+        for (let x = -128; x < 640; x += 64) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0); ctx.lineTo(x + 256, 512);
+          ctx.moveTo(x + 256, 0); ctx.lineTo(x, 512);
+          ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = Math.min(renderer?.capabilities?.getMaxAnisotropy?.() || 8, 8);
+      tex.needsUpdate = true;
+      textureCache.set(key, tex);
+      return tex;
+    }
+
+    // Haupt-3D-Szene
+    const canvas = document.getElementById("game-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x38bdf8);
+    scene.fog = new THREE.FogExp2(0xbae6fd, 0.0018);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 500);
+
+    const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x365314, 1.1);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.4);
+    sunLight.position.set(90, 140, 75);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 15;
+    sunLight.shadow.camera.far = 360;
+    const shadowExtent = 120;
+    sunLight.shadow.camera.left = -shadowExtent;
+    sunLight.shadow.camera.right = shadowExtent;
+    sunLight.shadow.camera.top = shadowExtent;
+    sunLight.shadow.camera.bottom = -shadowExtent;
+    scene.add(sunLight);
+
+    const sunDisc = new THREE.Mesh(
+      new THREE.SphereGeometry(12, 32, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    sunDisc.position.set(170, 190, 140);
+    scene.add(sunDisc);
+
+    const ISLAND_SIZE = 340;
+    const GRID = 4;
+
+    function terrainHeight(x, z) {
+      const dist = Math.hypot(x, z);
+      const hill =
+        Math.sin(x * 0.028) * Math.cos(z * 0.028) * 6.2 +
+        Math.cos(x * 0.014 + z * 0.014) * 3.8 +
+        Math.sin((x + z) * 0.05) * 0.8;
+      const edgeDrop = Math.max(0, (dist - 130) * 0.16);
+      return Math.max(-9, hill - edgeDrop);
+    }
+
+    const groundGeo = new THREE.PlaneGeometry(ISLAND_SIZE, ISLAND_SIZE, 110, 110);
+    groundGeo.rotateX(-Math.PI / 2);
+    const posAttr = groundGeo.attributes.position;
+    const colors = [];
+    const cGrass = new THREE.Color(0x22c55e);
+    const cHigh = new THREE.Color(0x16a34a);
+    const cSand = new THREE.Color(0xfde047);
+    const cRockGround = new THREE.Color(0x84cc16);
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vz = posAttr.getZ(i);
+      const vy = terrainHeight(vx, vz);
+      posAttr.setY(i, vy);
+      let col = cGrass;
+      if (vy < 0.85) col = cSand;
+      else if (vy > 5.2) col = cRockGround;
+      else if (vy > 2.6) col = cHigh;
+      colors.push(col.r, col.g, col.b);
+    }
+    groundGeo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    groundGeo.computeVertexNormals();
+    const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04 });
+    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    const waterGeo = new THREE.PlaneGeometr
